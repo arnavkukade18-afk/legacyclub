@@ -1,0 +1,587 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ── Global Default Deny ─────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Core Helpers ────────────────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'incifymarketingsolutions@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStr(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    function isNonEmptyStr(v, minLen, maxLen) {
+      return v is string && v.size() >= minLen && v.size() <= maxLen;
+    }
+
+    function isOptionalStr(data, key, maxLen) {
+      return !(key in data) || isStr(data[key], maxLen);
+    }
+
+    function isOptionalNum(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    // ── Validation Helpers ──────────────────────────────────────────────────
+    function isValidUpiId(upi) {
+      return upi is string && upi.size() >= 3 && upi.size() <= 120 && upi.matches('^[a-zA-Z0-9.\\-_]+@[a-zA-Z0-9.\\-_]+$');
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['brandName', 'contactEmail', 'payeeName', 'payeeUpiId', 'currency'])
+        && isNonEmptyStr(data.brandName, 1, 100)
+        && isNonEmptyStr(data.contactEmail, 3, 160)
+        && isNonEmptyStr(data.payeeName, 1, 120)
+        && isValidUpiId(data.payeeUpiId)
+        && data.currency == 'INR'
+        && isOptionalStr(data, 'positioning', 200)
+        && isOptionalStr(data, 'tagline', 200)
+        && isOptionalStr(data, 'heroDescription', 600)
+        && isOptionalStr(data, 'whatIsTitle', 160)
+        && isOptionalStr(data, 'whatIsParagraph1', 1000)
+        && isOptionalStr(data, 'whatIsParagraph2', 1000)
+        && isOptionalBool(data, 'announcementEnabled')
+        && isOptionalStr(data, 'announcementText', 300)
+        && isOptionalStr(data, 'legalAddress', 300)
+        && isOptionalStr(data, 'termsText', 8000)
+        && isOptionalStr(data, 'privacyText', 8000)
+        && isOptionalStr(data, 'refundText', 8000)
+        && isOptionalStr(data, 'heroVideoUrl', 1000)
+        && isOptionalStr(data, 'heroVideoTitle', 200)
+        && isOptionalStr(data, 'heroVideoCaption', 500);
+    }
+
+    function isValidProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'phone', 'dob', 'collegeOrCompany',
+          'city', 'country', 'isUnder18', 'guardianName', 'guardianConsent',
+          'publicShowcaseConsent', 'designation', 'avatarUrl', 'role',
+          'profileComplete', 'tokenBalance', 'lastTokenTxId', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isNonEmptyStr(data.email, 3, 160)
+        && isNonEmptyStr(data.fullName, 1, 120)
+        && data.role in ['participant', 'admin']
+        && isOptionalStr(data, 'phone', 30)
+        && isOptionalStr(data, 'dob', 20)
+        && isOptionalStr(data, 'collegeOrCompany', 160)
+        && isOptionalStr(data, 'city', 100)
+        && isOptionalStr(data, 'country', 100)
+        && isOptionalBool(data, 'isUnder18')
+        && isOptionalStr(data, 'guardianName', 120)
+        && isOptionalBool(data, 'guardianConsent')
+        && isOptionalBool(data, 'publicShowcaseConsent')
+        && isOptionalStr(data, 'designation', 120)
+        && isOptionalStr(data, 'avatarUrl', 500)
+        && isOptionalBool(data, 'profileComplete')
+        && isOptionalNum(data, 'tokenBalance')
+        && isOptionalStr(data, 'lastTokenTxId', 128);
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'userId', 'hackathonId', 'expectedFee', 'paymentRef',
+          'paymentStatus', 'registrationStatus'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'participantName', 'participantEmail', 'hackathonId',
+          'hackathonSlug', 'hackathonTitle', 'tier', 'type', 'expectedFee',
+          'paymentRef', 'paymentStatus', 'paymentMethod', 'tokensSpent',
+          'registrationStatus', 'teamId', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyStr(data.userId, 1, 128)
+        && isValidId(data.hackathonId)
+        && data.expectedFee is number && data.expectedFee >= 0 && data.expectedFee <= 100000
+        && isNonEmptyStr(data.paymentRef, 5, 64)
+        && data.paymentStatus in ['not_required', 'pending', 'submitted', 'verified', 'rejected', 'refunded']
+        && (!( 'paymentMethod' in data) || data.paymentMethod in ['free', 'upi', 'tokens'])
+        && isOptionalNum(data, 'tokensSpent')
+        && data.registrationStatus in ['pending_payment', 'confirmed', 'cancelled']
+        && isOptionalStr(data, 'participantName', 120)
+        && isOptionalStr(data, 'participantEmail', 160)
+        && isOptionalStr(data, 'hackathonSlug', 140)
+        && isOptionalStr(data, 'hackathonTitle', 160)
+        && isOptionalStr(data, 'tier', 40)
+        && isOptionalStr(data, 'type', 20)
+        && isOptionalStr(data, 'teamId', 128);
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'registrationId', 'userId', 'hackathonId', 'expectedAmount',
+          'utr', 'paymentRef', 'status'
+        ])
+        && data.keys().hasOnly([
+          'registrationId', 'userId', 'hackathonId', 'hackathonTitle',
+          'participantName', 'participantEmail', 'tier', 'expectedAmount',
+          'utr', 'paymentRef', 'payeeUpiId', 'screenshotUrl', 'status',
+          'adminNote', 'refundAmount', 'refundReason', 'refundedAt',
+          'verifiedBy', 'verifiedAt', 'submittedAt', 'updatedAt'
+        ])
+        && isValidId(data.registrationId)
+        && isNonEmptyStr(data.userId, 1, 128)
+        && isValidId(data.hackathonId)
+        && data.expectedAmount is number && data.expectedAmount > 0 && data.expectedAmount <= 100000
+        && data.utr is string && data.utr.matches('^[0-9]{12}$')
+        && isNonEmptyStr(data.paymentRef, 5, 64)
+        && data.status in ['pending', 'verified', 'rejected', 'refunded']
+        && isOptionalStr(data, 'hackathonTitle', 160)
+        && isOptionalStr(data, 'participantName', 120)
+        && isOptionalStr(data, 'participantEmail', 160)
+        && isOptionalStr(data, 'tier', 40)
+        && isOptionalStr(data, 'payeeUpiId', 120)
+        && isOptionalStr(data, 'screenshotUrl', 500)
+        && isOptionalStr(data, 'adminNote', 500)
+        && isOptionalNum(data, 'refundAmount')
+        && isOptionalStr(data, 'refundReason', 500)
+        && isOptionalStr(data, 'refundedAt', 40)
+        && isOptionalStr(data, 'verifiedBy', 128)
+        && isOptionalStr(data, 'verifiedAt', 40);
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'registrationId', 'userId', 'hackathonId', 'projectTitle', 'status'
+        ])
+        && isValidId(data.registrationId)
+        && isNonEmptyStr(data.userId, 1, 128)
+        && isValidId(data.hackathonId)
+        && isNonEmptyStr(data.projectTitle, 2, 160)
+        && data.status in ['draft', 'submitted', 'evaluated']
+        && isOptionalStr(data, 'hackathonTitle', 160)
+        && isOptionalStr(data, 'tier', 40)
+        && isOptionalStr(data, 'builderName', 120)
+        && isOptionalStr(data, 'tagline', 240)
+        && isOptionalStr(data, 'description', 3000)
+        && isOptionalStr(data, 'githubUrl', 400)
+        && isOptionalStr(data, 'liveUrl', 400)
+        && isOptionalStr(data, 'demoVideoUrl', 400)
+        && isOptionalStr(data, 'imageUrl', 500)
+        && isOptionalBool(data, 'publicShowcaseConsent')
+        && isOptionalNum(data, 'weightedScore')
+        && isOptionalStr(data, 'judgeFeedback', 2000)
+        && isOptionalStr(data, 'rankLabel', 80);
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['email', 'message', 'status'])
+        && isNonEmptyStr(data.email, 3, 160)
+        && isNonEmptyStr(data.message, 5, 3000)
+        && data.status in ['New', 'Contacted', 'In Progress', 'Closed']
+        && isOptionalStr(data, 'name', 120)
+        && isOptionalStr(data, 'organization', 160)
+        && isOptionalStr(data, 'subject', 200)
+        && isOptionalStr(data, 'packageName', 120);
+    }
+
+    // ── Connectivity Probe (used by startup testConnection) ─────────────────
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ── Global Settings (Public Read, Admin Write) ──────────────────────────
+    match /settings/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isValidId(docId) && isAdmin() && isValidSettings(incoming());
+      allow delete: if false;
+    }
+
+    // ── Admin Allowlist ─────────────────────────────────────────────────────
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ── Profiles (Strict PII Isolation) ─────────────────────────────────────
+    match /profiles/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidProfile(incoming(), uid)
+        && (incoming().role == 'participant' || isAdmin())
+        && (!('tokenBalance' in incoming()) || incoming().tokenBalance == 0 || isAdmin());
+      allow update: if isValidId(uid) && isValidProfile(incoming(), uid) && (
+        isAdmin() || (
+          isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phone', 'dob', 'collegeOrCompany', 'city', 'country',
+            'isUnder18', 'guardianName', 'guardianConsent', 'publicShowcaseConsent',
+            'avatarUrl', 'profileComplete', 'updatedAt'
+          ])
+        ) || (
+          isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().diff(existing()).affectedKeys().hasOnly(['tokenBalance', 'lastTokenTxId', 'updatedAt'])
+          && 'tokenBalance' in existing()
+          && existing().tokenBalance is number
+          && incoming().tokenBalance is number
+          && incoming().tokenBalance >= 0
+          && incoming().lastTokenTxId is string
+          && isValidId(incoming().lastTokenTxId)
+          && !exists(/databases/$(database)/documents/token_transactions/$(incoming().lastTokenTxId))
+          && existsAfter(/databases/$(database)/documents/token_transactions/$(incoming().lastTokenTxId))
+          && getAfter(/databases/$(database)/documents/token_transactions/$(incoming().lastTokenTxId)).data.type == 'spend'
+          && getAfter(/databases/$(database)/documents/token_transactions/$(incoming().lastTokenTxId)).data.userId == uid
+          && incoming().tokenBalance == existing().tokenBalance - getAfter(/databases/$(database)/documents/token_transactions/$(incoming().lastTokenTxId)).data.amount
+        )
+      );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ── Beginner Guide Progress (Owner or Admin) ────────────────────────────
+    match /guide_progress/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) && (isOwner(uid) || isAdmin())
+        && incoming().keys().hasOnly(['checkedIds', 'completedModuleIds', 'updatedAt']);
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // ── Public Editable CMS Collections (Public Read, Admin Write) ──────────
+    match /tiers/{tierId} {
+      allow get: if isValidId(tierId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(tierId) && isAdmin();
+    }
+
+    match /hackathons/{hackathonId} {
+      allow get: if isValidId(hackathonId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(hackathonId) && isAdmin();
+    }
+
+    // Protected meeting links for Live events
+    match /hackathon_private/{hackathonId} {
+      allow get: if isValidId(hackathonId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(hackathonId) && isAdmin();
+    }
+
+    match /guide_modules/{moduleId} {
+      allow get: if isValidId(moduleId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(moduleId) && isAdmin();
+    }
+
+    match /video_tutorials/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create, update: if isValidId(videoId) && isAdmin()
+        && incoming().keys().hasAll(['title', 'videoUrl', 'placement', 'published'])
+        && isNonEmptyStr(incoming().title, 1, 200)
+        && isNonEmptyStr(incoming().videoUrl, 1, 1000)
+        && incoming().placement in ['tutorial', 'homepage', 'both']
+        && incoming().published is bool
+        && isOptionalStr(incoming(), 'description', 1000)
+        && isOptionalStr(incoming(), 'durationLabel', 40)
+        && isOptionalStr(incoming(), 'category', 80);
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    match /builder_hacks/{hackId} {
+      allow get: if isValidId(hackId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(hackId) && isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(faqId) && isAdmin();
+    }
+
+    match /sponsors/{sponsorId} {
+      allow get: if isValidId(sponsorId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(sponsorId) && isAdmin();
+    }
+
+    match /sponsor_packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(packageId) && isAdmin();
+    }
+
+    match /showcase/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if resource.data.publicShowcaseConsent == true || isAdmin();
+      allow create, update, delete: if isValidId(projectId) && isAdmin();
+    }
+
+    match /badges/{badgeId} {
+      allow get: if isValidId(badgeId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(badgeId) && isAdmin();
+    }
+
+    match /winners/{winnerId} {
+      allow get: if isValidId(winnerId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(winnerId) && isAdmin();
+    }
+
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(teamId) && isAdmin();
+    }
+
+    match /participant_badges/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isValidId(docId) && isAdmin();
+    }
+
+    // ── Registrations (Server/Hackathon-Fee Verified) ───────────────────────
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(registrationId)
+        && isSignedIn()
+        && isValidRegistration(incoming())
+        && incoming().userId == request.auth.uid
+        && exists(/databases/$(database)/documents/hackathons/$(incoming().hackathonId))
+        && incoming().expectedFee == get(/databases/$(database)/documents/hackathons/$(incoming().hackathonId)).data.entryFee
+        && (
+          (incoming().expectedFee == 0 && incoming().paymentStatus == 'not_required' && incoming().registrationStatus == 'confirmed')
+          ||
+          (incoming().expectedFee > 0 && incoming().paymentStatus == 'pending' && incoming().registrationStatus == 'pending_payment')
+          ||
+          (
+            incoming().expectedFee > 0
+            && incoming().paymentMethod == 'tokens'
+            && incoming().tokensSpent == incoming().expectedFee
+            && incoming().paymentStatus == 'verified'
+            && incoming().registrationStatus == 'confirmed'
+            && !exists(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId))
+            && existsAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId))
+            && getAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId)).data.type == 'spend'
+            && getAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId)).data.amount == incoming().expectedFee
+            && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.lastTokenTxId == 'tx_reg_' + registrationId
+          )
+        );
+      allow update: if isValidId(registrationId) && isValidRegistration(incoming()) && (
+        isAdmin() || (
+          isSignedIn()
+          && existing().userId == request.auth.uid
+          && incoming().userId == existing().userId
+          && incoming().hackathonId == existing().hackathonId
+          && incoming().expectedFee == existing().expectedFee
+          && incoming().paymentRef == existing().paymentRef
+          && existing().paymentStatus in ['pending', 'rejected']
+          && incoming().paymentStatus == 'submitted'
+          && incoming().registrationStatus == 'pending_payment'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt'])
+        ) || (
+          isSignedIn()
+          && existing().userId == request.auth.uid
+          && incoming().userId == existing().userId
+          && incoming().hackathonId == existing().hackathonId
+          && incoming().expectedFee == existing().expectedFee
+          && incoming().expectedFee > 0
+          && incoming().paymentRef == existing().paymentRef
+          && existing().paymentStatus in ['pending', 'rejected']
+          && incoming().paymentMethod == 'tokens'
+          && incoming().tokensSpent == existing().expectedFee
+          && incoming().paymentStatus == 'verified'
+          && incoming().registrationStatus == 'confirmed'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'tokensSpent', 'registrationStatus', 'updatedAt'])
+          && !exists(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId))
+          && existsAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId))
+          && getAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId)).data.type == 'spend'
+          && getAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId)).data.userId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/token_transactions/$('tx_reg_' + registrationId)).data.amount == existing().expectedFee
+          && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.lastTokenTxId == 'tx_reg_' + registrationId
+        )
+      );
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    // ── Payments (Zero Self-Approval, Unique UTR Atomic Lock) ───────────────
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(paymentId)
+        && isSignedIn()
+        && isValidPayment(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && exists(/databases/$(database)/documents/registrations/$(incoming().registrationId))
+        && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.userId == request.auth.uid
+        && incoming().expectedAmount == get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.expectedFee
+        && !exists(/databases/$(database)/documents/utr_claims/$(incoming().utr))
+        && existsAfter(/databases/$(database)/documents/utr_claims/$(incoming().utr));
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming());
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // Unique 12-digit UTR Claim Registry
+    match /utr_claims/{utr} {
+      allow get: if isSignedIn() && utr.matches('^[0-9]{12}$');
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && utr.matches('^[0-9]{12}$')
+        && incoming().keys().hasAll(['utr', 'userId', 'paymentId', 'registrationId'])
+        && incoming().keys().hasOnly(['utr', 'userId', 'paymentId', 'registrationId', 'createdAt'])
+        && incoming().utr == utr
+        && incoming().userId == request.auth.uid
+        && isValidId(incoming().paymentId)
+        && isValidId(incoming().registrationId);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ── Submissions ─────────────────────────────────────────────────────────
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(submissionId)
+        && isSignedIn()
+        && isValidSubmission(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status in ['draft', 'submitted']
+        && exists(/databases/$(database)/documents/registrations/$(incoming().registrationId))
+        && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.registrationStatus == 'confirmed';
+      allow update: if isValidId(submissionId) && isValidSubmission(incoming()) && (
+        isAdmin() || (
+          isSignedIn()
+          && existing().userId == request.auth.uid
+          && incoming().userId == existing().userId
+          && incoming().registrationId == existing().registrationId
+          && incoming().hackathonId == existing().hackathonId
+          && existing().status != 'evaluated'
+          && incoming().status in ['draft', 'submitted']
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'projectTitle', 'tagline', 'description', 'githubUrl', 'liveUrl',
+            'demoVideoUrl', 'imageUrl', 'publicShowcaseConsent', 'status',
+            'builderName', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    // ── Certificates (Public Verification by Code, Admin Issue Only) ────────
+    match /certificates/{verificationId} {
+      allow get: if isValidId(verificationId);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isValidId(verificationId) && isAdmin();
+    }
+
+    // ── Sponsor & Contact Inquiries (Public Submit, Admin Only Read/Manage) ─
+    match /sponsor_inquiries/{inquiryId} {
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming()) && incoming().status == 'New';
+      allow get, list, update, delete: if isAdmin();
+    }
+
+    match /contact_inquiries/{inquiryId} {
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming()) && incoming().status == 'New';
+      allow get, list, update, delete: if isAdmin();
+    }
+
+    // ── Notifications ───────────────────────────────────────────────────────
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(notificationId) && isAdmin();
+      allow update: if isValidId(notificationId) && (
+        isAdmin() || (
+          isSignedIn()
+          && existing().userId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        )
+      );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // ── Immutable Token Ledger (1 INR = 1 Token) ────────────────────────────
+    match /token_transactions/{txId} {
+      allow get: if isValidId(txId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(txId) && (
+        (
+          isAdmin()
+          && incoming().userId is string
+          && incoming().type in ['grant', 'deduct']
+          && incoming().amount is number && incoming().amount > 0 && incoming().amount <= 1000000
+          && incoming().balanceAfter is number && incoming().balanceAfter >= 0
+          && incoming().createdBy == request.auth.uid
+        ) || (
+          isSignedIn()
+          && incoming().type == 'spend'
+          && incoming().userId == request.auth.uid
+          && incoming().createdBy == request.auth.uid
+          && isValidId(incoming().registrationId)
+          && txId == 'tx_reg_' + incoming().registrationId
+          && incoming().amount is number && incoming().amount > 0
+          && existsAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId))
+          && incoming().amount == getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.expectedFee
+          && 'tokenBalance' in get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.tokenBalance >= incoming().amount
+          && incoming().balanceAfter == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.tokenBalance - incoming().amount
+        )
+      );
+      allow update, delete: if false;
+    }
+
+    // ── Immutable Activity Logs (Admin Create/Read, Never Modify/Delete) ────
+    match /activity_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin()
+        && incoming().adminUid == request.auth.uid
+        && isNonEmptyStr(incoming().action, 1, 120)
+        && isNonEmptyStr(incoming().entityType, 1, 64)
+        && isNonEmptyStr(incoming().summary, 1, 600);
+      allow update, delete: if false;
+    }
+  }
+}

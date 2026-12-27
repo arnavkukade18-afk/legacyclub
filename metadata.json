@@ -1,0 +1,6 @@
+{
+  "name": "Legacy Club",
+  "description": "From First Website to First Startup. A hackathon management, builder community, and product development platform for young developers, designers, and founders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global editable platform settings, branding, UPI configuration, legal texts, and contact details.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "positioning": { "type": "string", "maxLength": 200 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "heroDescription": { "type": "string", "maxLength": 600 },
+        "whatIsTitle": { "type": "string", "maxLength": 160 },
+        "whatIsParagraph1": { "type": "string", "maxLength": 1000 },
+        "whatIsParagraph2": { "type": "string", "maxLength": 1000 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 300 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "legalAddress": { "type": "string", "maxLength": 300 },
+        "payeeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "payeeUpiId": { "type": "string", "minLength": 3, "maxLength": 120, "pattern": "^[a-zA-Z0-9.\\-_]+@[a-zA-Z0-9.\\-_]+$" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "termsText": { "type": "string", "maxLength": 8000 },
+        "privacyText": { "type": "string", "maxLength": 8000 },
+        "refundText": { "type": "string", "maxLength": 8000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "contactEmail", "payeeName", "payeeUpiId", "currency"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator allowlist entry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "designation": { "type": "string", "maxLength": 120 },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Profile": {
+      "title": "Profile",
+      "description": "Private participant or admin user profile containing PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "dob": { "type": "string", "maxLength": 20 },
+        "collegeOrCompany": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 100 },
+        "isUnder18": { "type": "boolean" },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "guardianConsent": { "type": "boolean" },
+        "publicShowcaseConsent": { "type": "boolean" },
+        "designation": { "type": "string", "maxLength": 120 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["participant", "admin"] },
+        "profileComplete": { "type": "boolean" },
+        "tokenBalance": { "type": "number" },
+        "lastTokenTxId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role"]
+    },
+    "CompetitionTier": {
+      "title": "CompetitionTier",
+      "description": "Editable competition tier definition (Beginner, Medium, Intermediate).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "slug": { "type": "string", "enum": ["Beginner", "Medium", "Intermediate"] },
+        "name": { "type": "string", "maxLength": 80 },
+        "entryDisplay": { "type": "string", "maxLength": 80 },
+        "defaultMinFee": { "type": "number" },
+        "defaultMaxFee": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 600 },
+        "audience": { "type": "string", "maxLength": 300 },
+        "focus": { "type": "string", "maxLength": 300 },
+        "benefits": { "type": "array" },
+        "deliverables": { "type": "array" },
+        "image": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" }
+      },
+      "required": ["slug", "name", "entryDisplay", "summary"]
+    },
+    "Hackathon": {
+      "title": "Hackathon",
+      "description": "Public hackathon event record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "shortDescription": { "type": "string", "maxLength": 500 },
+        "fullDescription": { "type": "string", "maxLength": 4000 },
+        "tier": { "type": "string", "enum": ["Beginner", "Medium", "Intermediate"] },
+        "type": { "type": "string", "enum": ["Live", "Passive"] },
+        "status": { "type": "string", "enum": ["Upcoming", "Registration Open", "Ongoing", "Submission Open", "Completed", "Archived"] },
+        "published": { "type": "boolean" },
+        "entryFee": { "type": "number" },
+        "prizePool": { "type": "number" },
+        "maxParticipants": { "type": "number" },
+        "registeredCount": { "type": "number" },
+        "teamSizeLabel": { "type": "string", "maxLength": 80 },
+        "registrationOpensAt": { "type": "string", "maxLength": 40 },
+        "registrationDeadline": { "type": "string", "maxLength": 40 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "submissionDeadline": { "type": "string", "maxLength": 40 },
+        "bannerImage": { "type": "string", "maxLength": 500 },
+        "certificateTemplate": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" },
+        "highlights": { "type": "array" },
+        "eligibility": { "type": "array" },
+        "requiredSubmissionFields": { "type": "array" },
+        "prizes": { "type": "array" },
+        "judgingCriteria": { "type": "array" },
+        "schedule": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "tier", "type", "status", "entryFee", "published"]
+    },
+    "HackathonPrivate": {
+      "title": "HackathonPrivate",
+      "description": "Protected meeting link and internal organizer notes for Live hackathons.",
+      "type": "object",
+      "properties": {
+        "hackathonId": { "type": "string", "maxLength": 128 },
+        "meetingLink": { "type": "string", "maxLength": 500 },
+        "meetingNotes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hackathonId"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Participant registration for a specific hackathon.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "participantName": { "type": "string", "maxLength": 120 },
+        "participantEmail": { "type": "string", "maxLength": 160 },
+        "hackathonId": { "type": "string", "maxLength": 128 },
+        "hackathonSlug": { "type": "string", "maxLength": 140 },
+        "hackathonTitle": { "type": "string", "maxLength": 160 },
+        "tier": { "type": "string", "enum": ["Beginner", "Medium", "Intermediate"] },
+        "type": { "type": "string", "enum": ["Live", "Passive"] },
+        "expectedFee": { "type": "number" },
+        "paymentRef": { "type": "string", "maxLength": 64 },
+        "paymentStatus": { "type": "string", "enum": ["not_required", "pending", "submitted", "verified", "rejected", "refunded"] },
+        "paymentMethod": { "type": "string", "enum": ["free", "upi", "tokens"] },
+        "tokensSpent": { "type": "number" },
+        "registrationStatus": { "type": "string", "enum": ["pending_payment", "confirmed", "cancelled"] },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "hackathonId", "expectedFee", "paymentRef", "paymentStatus", "registrationStatus"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Manual-verification UPI payment record with unique 12-digit UTR.",
+      "type": "object",
+      "properties": {
+        "registrationId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "hackathonId": { "type": "string", "maxLength": 128 },
+        "hackathonTitle": { "type": "string", "maxLength": 160 },
+        "participantName": { "type": "string", "maxLength": 120 },
+        "participantEmail": { "type": "string", "maxLength": 160 },
+        "tier": { "type": "string", "enum": ["Beginner", "Medium", "Intermediate"] },
+        "expectedAmount": { "type": "number" },
+        "utr": { "type": "string", "pattern": "^[0-9]{12}$", "minLength": 12, "maxLength": 12 },
+        "paymentRef": { "type": "string", "maxLength": 64 },
+        "payeeUpiId": { "type": "string", "maxLength": 120 },
+        "screenshotUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected", "refunded"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "refundAmount": { "type": "number" },
+        "refundReason": { "type": "string", "maxLength": 500 },
+        "refundedAt": { "type": "string", "maxLength": 40 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "verifiedAt": { "type": "string", "maxLength": 40 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registrationId", "userId", "hackathonId", "expectedAmount", "utr", "paymentRef", "status"]
+    },
+    "UtrClaim": {
+      "title": "UtrClaim",
+      "description": "Unique lock document keyed by 12-digit UTR to prevent duplicate submission.",
+      "type": "object",
+      "properties": {
+        "utr": { "type": "string", "pattern": "^[0-9]{12}$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "registrationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["utr", "userId", "paymentId", "registrationId"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Participant hackathon project submission.",
+      "type": "object",
+      "properties": {
+        "registrationId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "hackathonId": { "type": "string", "maxLength": 128 },
+        "hackathonTitle": { "type": "string", "maxLength": 160 },
+        "tier": { "type": "string", "enum": ["Beginner", "Medium", "Intermediate"] },
+        "builderName": { "type": "string", "maxLength": 120 },
+        "projectTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "githubUrl": { "type": "string", "maxLength": 400 },
+        "liveUrl": { "type": "string", "maxLength": 400 },
+        "demoVideoUrl": { "type": "string", "maxLength": 400 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "publicShowcaseConsent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "submitted", "evaluated"] },
+        "weightedScore": { "type": "number" },
+        "criteriaScores": { "type": "object" },
+        "judgeFeedback": { "type": "string", "maxLength": 2000 },
+        "rankLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registrationId", "userId", "hackathonId", "projectTitle", "status"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Issued digital certificate keyed by unique verification ID.",
+      "type": "object",
+      "properties": {
+        "verificationId": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "participantName": { "type": "string", "maxLength": 120 },
+        "hackathonId": { "type": "string", "maxLength": 128 },
+        "hackathonTitle": { "type": "string", "maxLength": 160 },
+        "tier": { "type": "string", "maxLength": 40 },
+        "projectTitle": { "type": "string", "maxLength": 160 },
+        "certificateType": { "type": "string", "enum": ["Participation", "Winner", "Merit"] },
+        "rankLabel": { "type": "string", "maxLength": 80 },
+        "issueDate": { "type": "string", "maxLength": 40 },
+        "revoked": { "type": "boolean" },
+        "issuedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["verificationId", "userId", "participantName", "hackathonId", "hackathonTitle", "certificateType", "issueDate"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 120 },
+        "entityType": { "type": "string", "maxLength": 64 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "entityType", "summary"]
+    },
+    "GenericContent": {
+      "title": "GenericContent",
+      "description": "Public CMS content items (guides, hacks, faqs, sponsors, sponsor_packages, showcase, winners, badges, teams).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Sponsor or contact inquiry submitted by visitors.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["New", "Contacted", "In Progress", "Closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "message", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped notification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "emailDeliveryStatus": { "type": "string", "enum": ["not_configured", "queued"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "read"]
+    },
+    "TokenTransaction": {
+      "title": "TokenTransaction",
+      "description": "Immutable ledger entry for token grants, deductions, and hackathon entry redemptions (1 INR = 1 Token).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "participantName": { "type": "string", "maxLength": 120 },
+        "participantEmail": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["grant", "deduct", "spend"] },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "registrationId": { "type": "string", "maxLength": 128 },
+        "hackathonId": { "type": "string", "maxLength": 128 },
+        "hackathonTitle": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "balanceAfter", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{docId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "Global platform configuration." },
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Trusted admin role records." },
+    "/profiles/{uid}": { "schema": { "$ref": "#/entities/Profile" }, "description": "Private participant and admin profiles." },
+    "/guide_progress/{uid}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Per-user Beginner Guide progress." },
+    "/tiers/{tierId}": { "schema": { "$ref": "#/entities/CompetitionTier" }, "description": "Editable competition tiers." },
+    "/hackathons/{hackathonId}": { "schema": { "$ref": "#/entities/Hackathon" }, "description": "Public hackathon catalog." },
+    "/hackathon_private/{hackathonId}": { "schema": { "$ref": "#/entities/HackathonPrivate" }, "description": "Protected meeting links for Live events." },
+    "/guide_modules/{moduleId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Editable Beginner Guide modules." },
+    "/builder_hacks/{hackId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Editable Advanced Builder Hacks." },
+    "/faqs/{faqId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Editable FAQ entries." },
+    "/sponsors/{sponsorId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Sponsor directory records." },
+    "/sponsor_packages/{packageId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Editable sponsorship packages." },
+    "/showcase/{projectId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Opted-in public showcase projects." },
+    "/badges/{badgeId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Badge definitions." },
+    "/participant_badges/{docId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Awarded participant badges." },
+    "/teams/{teamId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Hackathon teams managed by admins." },
+    "/registrations/{registrationId}": { "schema": { "$ref": "#/entities/Registration" }, "description": "Hackathon registrations." },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Manual-verification UPI payments." },
+    "/utr_claims/{utr}": { "schema": { "$ref": "#/entities/UtrClaim" }, "description": "Global unique UTR claim lock." },
+    "/submissions/{submissionId}": { "schema": { "$ref": "#/entities/Submission" }, "description": "Project submissions and evaluations." },
+    "/winners/{winnerId}": { "schema": { "$ref": "#/entities/GenericContent" }, "description": "Published hackathon winners." },
+    "/certificates/{verificationId}": { "schema": { "$ref": "#/entities/Certificate" }, "description": "Issued certificates with public verification lookup." },
+    "/sponsor_inquiries/{inquiryId}": { "schema": { "$ref": "#/entities/Inquiry" }, "description": "Submitted sponsor inquiries." },
+    "/contact_inquiries/{inquiryId}": { "schema": { "$ref": "#/entities/Inquiry" }, "description": "Submitted contact messages." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User-scoped in-app notifications." },
+    "/token_transactions/{txId}": { "schema": { "$ref": "#/entities/TokenTransaction" }, "description": "Immutable token grant, deduct, and redemption ledger." },
+    "/activity_logs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Immutable admin audit logs." }
+  }
+}
